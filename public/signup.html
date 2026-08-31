@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signup - Movie App</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<form class="form" id="signupForm">
+    <h2>📝 Signup</h2>
+
+    <input
+        type="text"
+        id="signupName"
+        placeholder="Enter Name"
+        required
+    >
+
+    <input
+        type="email"
+        id="signupEmail"
+        placeholder="Enter Email"
+        required
+    >
+
+    <input
+        type="password"
+        id="signupPassword"
+        placeholder="Enter Password"
+        required
+    >
+
+    <button type="submit">
+        Signup
+    </button>
+
+    <p style="margin-top:10px;">
+        Already have an account?
+        <a href="login.html">Login</a>
+    </p>
+</form>
+
+<script>
+document.getElementById("signupForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const name = document.getElementById("signupName").value;
+    const email = document.getElementById("signupEmail").value;
+    const password = document.getElementById("signupPassword").value;
+
+    try {
+        const response = await fetch("/api/signup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, email, password })
+        });
+
+        const data = await response.json();
+
+        alert(data.message);
+
+        if (data.message.includes("successful")) {
+            // Signup success → redirect to login
+            window.location.href = "login.html";
+        }
+
+    } catch (error) {
+        console.error("Signup error:", error);
+        alert("Something went wrong! Try again.");
+    }
+});
+</script>
+
+</body>
+</html>

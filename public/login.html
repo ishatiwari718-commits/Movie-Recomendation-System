@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login - Movie App</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<form class="form" id="loginForm">
+    <h2>🔐 Login</h2>
+
+    <input
+        type="email"
+        id="loginEmail"
+        placeholder="Enter Email"
+        required
+    >
+
+    <input
+        type="password"
+        id="loginPassword"
+        placeholder="Enter Password"
+        required
+    >
+
+    <button type="submit">
+        Login
+    </button>
+
+    <p style="margin-top:10px;">
+        Don't have an account?
+        <a href="signup.html">Signup</a>
+    </p>
+</form>
+
+<script>
+document.getElementById("loginForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+
+    try {
+        const response = await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password })
+        });
+
+        const data = await response.json();
+
+        if (data.token) {
+            // Login successful
+            alert(data.message);
+            
+            // JWT token store karo (localStorage me)
+            localStorage.setItem("token", data.token);
+            
+            // Redirect to home / movies page
+            window.location.href = "index.html";
+        } else {
+            // Error message show karo
+            alert(data.message);
+        }
+
+    } catch (error) {
+        console.error("Login error:", error);
+        alert("Something went wrong! Try again.");
+    }
+});
+</script>
+
+</body>
+</html>
