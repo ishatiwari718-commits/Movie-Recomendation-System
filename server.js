@@ -1,3 +1,4 @@
+
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
@@ -6,11 +7,10 @@ const jwt = require("jsonwebtoken");
 const fetch = require("node-fetch");
 
 const app = express();
-const PORT = 5000;
-const SECRET_KEY = "mysecretkey";
 
-// TMDb API Key
-const API_KEY = "c2ceb9076873226d95d00d2d3156016b";
+const PORT = process.env.PORT || 5000;
+const SECRET_KEY = process.env.JWT_SECRET || "local-development-secret";
+const API_KEY = process.env.TMDB_API_KEY;
 
 // Middleware
 app.use(express.json());
@@ -21,6 +21,10 @@ app.use(express.static(path.join(__dirname, "public")));
 // -------------------------
 app.get("/api/movies", async (req, res) => {
   try {
+    if (!API_KEY) {
+      throw new Error("TMDb API key missing");
+    }
+
     const genreMap = {
       28: "Action",
       10749: "Romance",
@@ -33,14 +37,20 @@ app.get("/api/movies", async (req, res) => {
 
     let allMovies = [];
 
-    // Try TMDb API (5 pages)
     for (let page = 1; page <= 5; page++) {
       const response = await fetch(
         `https://api.themoviedb.org/3/movie/popular?api_key=${API_KEY}&page=${page}`
       );
+
+      if (!response.ok) {
+        throw new Error("TMDb API request failed");
+      }
+
       const data = await response.json();
 
-      if (!data.results) throw new Error("TMDb returned empty");
+      if (!data.results) {
+        throw new Error("TMDb returned empty");
+      }
 
       const movies = data.results.map(movie => ({
         title: movie.title,
@@ -57,17 +67,31 @@ app.get("/api/movies", async (req, res) => {
     }
 
     res.json(allMovies);
-  } catch (err) {
-    console.log("TMDb fetch failed, using fallback:", err.message);
 
-    // Fallback to local movies.json
-    const fallbackPath = path.join(__dirname, "public/movies.json");
+  } catch (err) {
+    console.log("TMDb fetch failed:", err.message);
+
+    const fallbackPath = path.join(
+      __dirname,
+      "public",
+      "movies.json"
+    );
+
     if (fs.existsSync(fallbackPath)) {
-      const fallback = JSON.parse(fs.readFileSync(fallbackPath, "utf8"));
-      res.json(fallback);
-    } else {
-      res.json([]);
+      try {
+        const fallback = JSON.parse(
+          fs.readFileSync(fallbackPath, "utf8")
+        );
+
+        return res.json(fallback);
+      } catch (error) {
+        console.error("Fallback error:", error.message);
+      }
     }
+
+    res.status(500).json({
+      message: "Movies unavailable"
+    });
   }
 });
 
@@ -75,53 +99,136 @@ app.get("/api/movies", async (req, res) => {
 // Signup API
 // -------------------------
 app.post("/api/signup", async (req, res) => {
-  const { name, email, password } = req.body;
-  if (!name || !email || !password)
-    return res.json({ message: "All fields required" });
+  try {
+    const { name, email, password } = req.body;
 
-  const usersPath = path.join(__dirname, "users.json");
-  if (!fs.existsSync(usersPath)) fs.writeFileSync(usersPath, "[]");
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        message: "All fields required"
+      });
+    }
 
-  fs.readFile(usersPath, "utf8", async (err, data) => {
-    let users = JSON.parse(data);
-    if (users.find(u => u.email === email))
-      return res.json({ message: "User already exists" });
+    const usersPath = path.join(__dirname, "users.json");
+
+    if (!fs.existsSync(usersPath)) {
+      fs.writeFileSync(usersPath, "[]");
+    }
+
+    const users = JSON.parse(
+      fs.readFileSync(usersPath, "utf8")
+    );
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    if (users.find(user => user.email === normalizedEmail)) {
+      return res.status(409).json({
+        message: "User already exists"
+      });
+    }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    users.push({ name, email, password: hashedPassword });
 
-    fs.writeFile(usersPath, JSON.stringify(users, null, 2), err => {
-      res.json({ message: "Signup successful ✅" });
+    users.push({
+      name,
+      email: normalizedEmail,
+      password: hashedPassword
     });
-  });
+
+    fs.writeFileSync(
+      usersPath,
+      JSON.stringify(users, null, 2)
+    );
+
+    res.json({
+      message: "Signup successful"
+    });
+
+  } catch (err) {
+    console.error("Signup error:", err.message);
+
+    res.status(500).json({
+      message: "Signup failed"
+    });
+  }
 });
 
 // -------------------------
 // Login API
 // -------------------------
-app.post("/api/login", (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) return res.json({ message: "All fields required" });
+app.post("/api/login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
 
-  const usersPath = path.join(__dirname, "users.json");
-  if (!fs.existsSync(usersPath)) return res.json({ message: "No users yet" });
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "All fields required"
+      });
+    }
 
-  fs.readFile(usersPath, "utf8", async (err, data) => {
-    let users = JSON.parse(data);
-    const user = users.find(u => u.email === email);
-    if (!user) return res.json({ message: "User not found" });
+    if (!SECRET_KEY) {
+      return res.status(500).json({
+        message: "JWT secret missing"
+      });
+    }
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.json({ message: "Invalid password" });
+    const usersPath = path.join(__dirname, "users.json");
 
-    const token = jwt.sign({ email: user.email }, SECRET_KEY, { expiresIn: "1h" });
-    res.json({ message: "Login successful ✅", token });
-  });
+    if (!fs.existsSync(usersPath)) {
+      return res.status(404).json({
+        message: "No users yet"
+      });
+    }
+
+    const users = JSON.parse(
+      fs.readFileSync(usersPath, "utf8")
+    );
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const user = users.find(
+      u => u.email === normalizedEmail
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+
+    const isMatch = await bcrypt.compare(
+      password,
+      user.password
+    );
+
+    if (!isMatch) {
+      return res.status(401).json({
+        message: "Invalid password"
+      });
+    }
+
+    const token = jwt.sign(
+      { email: user.email },
+      SECRET_KEY,
+      { expiresIn: "1h" }
+    );
+
+    res.json({
+      message: "Login successful",
+      token
+    });
+
+  } catch (err) {
+    console.error("Login error:", err.message);
+
+    res.status(500).json({
+      message: "Login failed"
+    });
+  }
 });
 
 // -------------------------
 // Start Server
 // -------------------------
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server running on port ${PORT}`);
 });
