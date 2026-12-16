@@ -379,3 +379,119 @@ box-shadow:
 0 8px 25px rgba(0,0,0,0.6);
 
 }
+
+/* =========================
+   MOBILE RESPONSIVE DESIGN
+========================= */
+
+html {
+    width: 100%;
+    overflow-x: hidden;
+}
+
+body {
+    width: 100%;
+    overflow-x: hidden;
+}
+
+/* Tablet */
+@media (max-width: 768px) {
+
+    header {
+        flex-direction: column;
+        gap: 15px;
+        padding: 18px 15px;
+        text-align: center;
+    }
+
+    header h1 {
+        font-size: 24px;
+    }
+
+    nav {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    nav a {
+        margin: 0;
+        font-size: 14px;
+    }
+
+    #logoutBtn,
+    #themeToggle {
+        margin: 0;
+        padding: 9px 13px;
+    }
+
+    .controls {
+        flex-direction: column;
+        padding: 20px 15px;
+        gap: 12px;
+    }
+
+    #searchInput,
+    #categoryFilter {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .movie-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+        padding: 15px;
+    }
+
+    .movie {
+        height: auto;
+        min-width: 0;
+        padding: 10px;
+    }
+
+    .movie img {
+        height: 190px;
+        object-fit: cover;
+    }
+
+    .movie h3 {
+        font-size: 15px;
+        height: auto;
+        min-height: 38px;
+        overflow-wrap: anywhere;
+    }
+
+    .movie p {
+        font-size: 14px;
+    }
+
+    .form {
+        width: calc(100% - 30px);
+        max-width: 400px;
+        margin: 35px auto;
+        padding: 25px 20px;
+    }
+}
+
+/* Small Mobile */
+@media (max-width: 380px) {
+
+    .movie-list {
+        grid-template-columns: 1fr;
+    }
+
+    .movie img {
+        height: 280px;
+    }
+
+    header h1 {
+        font-size: 21px;
+    }
+
+    #loadMoreBtn {
+        padding: 13px 25px;
+        font-size: 16px;
+    }
+}
